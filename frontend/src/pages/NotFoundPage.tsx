@@ -8,7 +8,7 @@ export default function NotFoundPage() {
     <>
       <SEO 
         title="Page Not Found"
-        description="The page you're looking for doesn't exist. Return to SegmentAI homepage."
+        description="The page you're looking for doesn't exist. Return to the Paint the Scene homepage."
         noIndex={true}
       />
       <main 

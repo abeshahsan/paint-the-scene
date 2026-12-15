@@ -10,7 +10,7 @@ interface SEOProps {
 	noIndex?: boolean;
 }
 
-const SITE_NAME = "SegmentAI";
+const SITE_NAME = "Paint the Scene";
 const DEFAULT_DESCRIPTION =
 	"Free online semantic segmentation tool powered by deep learning. Upload images and get instant pixel-level segmentation results. No signup required.";
 const DEFAULT_KEYWORDS =
@@ -26,7 +26,7 @@ export default function SEO({
 	ogType = "website",
 	noIndex = false,
 }: SEOProps) {
-	const fullTitle = title ? `${title} | ${SITE_NAME}` : `${SITE_NAME} - Free AI Image Segmentation Tool`;
+	const fullTitle = title ? `${title} | ${SITE_NAME}` : `${SITE_NAME}: Semantic Segmentation of Photos`;
 
 	return (
 		<Helmet>
@@ -109,7 +109,7 @@ export default function SEO({
 			{/* Additional SEO */}
 			<meta
 				name='author'
-				content='SegmentAI Team'
+				content='K. M. Abesh Ahsan'
 			/>
 			<meta
 				name='application-name'

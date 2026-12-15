@@ -20,13 +20,13 @@ export default function AboutPage() {
 		<>
 			<SEO
 				title='About'
-				description='Learn about SegmentAI - a free, privacy-focused semantic segmentation tool. Discover our AI models, features, and how to integrate with your applications.'
-				keywords='about segmentai, semantic segmentation tool, AI models, image analysis API, privacy-focused AI'
+				description='Learn about Paint the Scene - a free, privacy-focused semantic segmentation tool. Discover our AI models, features, and how to integrate with your applications.'
+				keywords='about paint the scene, semantic segmentation tool, AI models, image analysis API, privacy-focused AI'
 			/>
 			<main
 				className='min-h-[calc(100vh-73px)]'
 				role='main'
-				aria-label='About SegmentAI'
+				aria-label='About Paint the Scene'
 			>
 				<div className='max-w-3xl mx-auto px-4 py-12'>
 					<motion.div
@@ -37,7 +37,7 @@ export default function AboutPage() {
 						<h1 className='text-3xl font-bold text-stone-800 mb-2'>
 							About{" "}
 							<span className='bg-linear-to-r from-teal-500 to-cyan-500 bg-clip-text text-transparent'>
-								SegmentAI
+								Paint the Scene
 							</span>
 						</h1>
 						<p className='text-lg text-stone-500 mb-8'>
@@ -51,7 +51,7 @@ export default function AboutPage() {
 						animate={{ opacity: 1 }}
 						transition={{ delay: 0.2 }}
 					>
-						SegmentAI is a web-based semantic segmentation tool that allows you to quickly analyze images
+						Paint the Scene is a web-based semantic segmentation tool that allows you to quickly analyze images
 						using cutting-edge deep learning models. No signup required — just upload and get results.
 					</motion.p>
 
@@ -197,7 +197,7 @@ export default function AboutPage() {
 							className='inline-flex items-center gap-2 px-5 py-2.5 bg-white text-stone-800 rounded-xl font-medium hover:bg-stone-100 transition-colors'
 							whileHover={{ scale: 1.02 }}
 							whileTap={{ scale: 0.98 }}
-							aria-label='View SegmentAI source code on GitHub (opens in new tab)'
+							aria-label='View Paint the Scene source code on GitHub (opens in new tab)'
 						>
 							<Github
 								className='w-4 h-4'

@@ -14,7 +14,7 @@ export default function Header() {
 				<Link
 					to='/'
 					className='flex items-center gap-2.5 group'
-					aria-label='SegmentAI - Go to homepage'
+					aria-label='Paint the Scene - Go to homepage'
 				>
 					<motion.div
 						className='w-9 h-9 bg-linear-to-br from-teal-500 to-teal-600 rounded-xl flex items-center justify-center shadow-md shadow-teal-500/20'
@@ -24,7 +24,7 @@ export default function Header() {
 						<Layers className='w-5 h-5 text-white' aria-hidden='true' />
 					</motion.div>
 					<span className='font-semibold text-stone-800 text-lg tracking-tight group-hover:text-teal-700 transition-colors'>
-						SegmentAI
+						Paint the Scene
 					</span>
 				</Link>
 
