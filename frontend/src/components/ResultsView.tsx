@@ -26,14 +26,39 @@ interface ResultsViewProps {
 	onNewImage: () => void;
 }
 
-type ViewMode = "mask" | "blend";
+type ViewMode = "mask" | "overlay";
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+	return new Promise((resolve, reject) => {
+		const img = new window.Image();
+		img.onload = () => resolve(img);
+		img.onerror = reject;
+		img.src = src;
+	});
+}
+
+// Draw the photo with the see-through mask on top
+async function drawOverlay(photoUrl: string, maskUrl: string, opacity: number): Promise<string> {
+	const [photo, mask] = await Promise.all([loadImage(photoUrl), loadImage(maskUrl)]);
+
+	const canvas = document.createElement("canvas");
+	canvas.width = photo.width;
+	canvas.height = photo.height;
+
+	const ctx = canvas.getContext("2d")!;
+	ctx.drawImage(photo, 0, 0);
+	ctx.globalAlpha = opacity;
+	ctx.drawImage(mask, 0, 0, canvas.width, canvas.height);
+
+	return canvas.toDataURL("image/png");
+}
 
 export default function ResultsView({ result, originalImage, onBack, onNewImage }: ResultsViewProps) {
 	const [zoom, setZoom] = useState(100);
 	const [copied, setCopied] = useState(false);
 	const [viewMode, setViewMode] = useState<ViewMode>("mask");
-	const [blendedImage, setBlendedImage] = useState<string | null>(null);
-	const [blendOpacity, setBlendOpacity] = useState(0.5);
+	const [overlayImage, setOverlayImage] = useState<string | null>(null);
+	const [overlayOpacity, setOverlayOpacity] = useState(0.5);
 	const [selectedClass, setSelectedClass] = useState<SegmentClass | null>(null);
 	const [highlightImage, setHighlightImage] = useState<string | null>(null);
 
@@ -45,46 +70,11 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 	const containerRef2 = useRef<HTMLDivElement>(null);
 	const imageGridRef = useRef<HTMLDivElement>(null);
 
-	const loadImage = (src: string): Promise<HTMLImageElement> => {
-		return new Promise((resolve, reject) => {
-			const img = new window.Image();
-			img.crossOrigin = "anonymous";
-			img.onload = () => resolve(img);
-			img.onerror = reject;
-			img.src = src;
-		});
-	};
-
-	// Create blended image when mode changes or opacity changes
+	// Draw the overlay when it is shown, and again when the opacity changes
 	useEffect(() => {
-		if (viewMode !== "blend") return;
-
-		const createBlendedImage = async () => {
-			const canvas = document.createElement("canvas");
-			const ctx = canvas.getContext("2d");
-			if (!ctx) return;
-
-			// Load both images
-			const [origImg, maskImg] = await Promise.all([
-				loadImage(originalImage),
-				loadImage(result.mask),
-			]);
-
-			canvas.width = origImg.width;
-			canvas.height = origImg.height;
-
-			// Draw original
-			ctx.drawImage(origImg, 0, 0);
-
-			// Draw mask with opacity
-			ctx.globalAlpha = blendOpacity;
-			ctx.drawImage(maskImg, 0, 0, canvas.width, canvas.height);
-
-			setBlendedImage(canvas.toDataURL("image/png"));
-		};
-
-		createBlendedImage();
-	}, [viewMode, originalImage, result.mask, blendOpacity]);
+		if (viewMode !== "overlay") return;
+		drawOverlay(originalImage, result.mask, overlayOpacity).then(setOverlayImage);
+	}, [viewMode, originalImage, result.mask, overlayOpacity]);
 
 	// Show where the selected class is: keep it clear and fade the rest of the photo
 	useEffect(() => {
@@ -136,7 +126,7 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 		setSelectedClass(segmentClass);
 	};
 
-	// Choosing Mask or Blend also ends the highlight
+	// Choosing Mask or Overlay also ends the highlight
 	const handleViewMode = (mode: ViewMode) => {
 		handleSelectClass(null);
 		setViewMode(mode);
@@ -195,7 +185,7 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 		setTimeout(() => setCopied(false), 2000);
 	};
 
-	const handleDownload = (type: "mask" | "blend" | "metadata") => {
+	const handleDownload = async (type: "mask" | "overlay" | "classes") => {
 		const baseName = result.imageName.replace(/\.[^/.]+$/, "");
 		const prefix = `paint_the_scene_${baseName}`;
 
@@ -206,25 +196,25 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 			document.body.appendChild(link);
 			link.click();
 			document.body.removeChild(link);
-		} else if (type === "blend" && blendedImage) {
+		} else if (type === "overlay") {
 			const link = document.createElement("a");
-			link.href = blendedImage;
-			link.download = `${prefix}_blend.png`;
+			link.href = await drawOverlay(originalImage, result.mask, overlayOpacity);
+			link.download = `${prefix}_overlay.png`;
 			document.body.appendChild(link);
 			link.click();
 			document.body.removeChild(link);
-		} else if (type === "metadata") {
-			const metadata = JSON.stringify({
+		} else if (type === "classes") {
+			const classesJson = JSON.stringify({
 				image: result.imageName,
 				width: result.width,
 				height: result.height,
 				model: result.model,
 				classes: result.classes,
 			}, null, 2);
-			const url = `data:application/json;charset=utf-8,${encodeURIComponent(metadata)}`;
+			const url = `data:application/json;charset=utf-8,${encodeURIComponent(classesJson)}`;
 			const link = document.createElement("a");
 			link.href = url;
-			link.download = `${prefix}_metadata.json`;
+			link.download = `${prefix}_classes.json`;
 			document.body.appendChild(link);
 			link.click();
 			document.body.removeChild(link);
@@ -232,8 +222,8 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 	};
 
 	// Get the right panel image based on view mode
-	let rightPanelImage = viewMode === "blend" ? blendedImage : result.mask;
-	let rightPanelLabel = viewMode === "blend" ? "Blended Overlay" : "Segmentation Mask";
+	let rightPanelImage = viewMode === "overlay" ? overlayImage : result.mask;
+	let rightPanelLabel = viewMode === "overlay" ? "Overlay" : "Segmentation Mask";
 	if (selectedClass) {
 		// The highlight takes a moment to draw; keep the last picture until it's ready
 		rightPanelImage = highlightImage ?? rightPanelImage;
@@ -315,8 +305,8 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 
 				{/* View mode toggle */}
 				<div className='flex items-center gap-2'>
-					{/* Opacity slider (only shown in blend mode) */}
-					{viewMode === "blend" && (
+					{/* Opacity slider (only shown with the overlay) */}
+					{viewMode === "overlay" && (
 						<div className='flex items-center gap-2 mr-2'>
 							<span className='text-xs text-stone-500'>Opacity:</span>
 							<input
@@ -324,26 +314,26 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 								min='0'
 								max='1'
 								step='0.1'
-								value={blendOpacity}
-								onChange={(e) => setBlendOpacity(parseFloat(e.target.value))}
+								value={overlayOpacity}
+								onChange={(e) => setOverlayOpacity(parseFloat(e.target.value))}
 								className='w-20 h-1.5 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-teal-500'
 							/>
-							<span className='text-xs text-stone-600 w-8'>{Math.round(blendOpacity * 100)}%</span>
+							<span className='text-xs text-stone-600 w-8'>{Math.round(overlayOpacity * 100)}%</span>
 						</div>
 					)}
 
 					<div className='flex bg-stone-100 rounded-lg p-1'>
 						<button
-							onClick={() => handleViewMode("blend")}
+							onClick={() => handleViewMode("overlay")}
 							className={clsx(
 								"flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all",
-								viewMode === "blend"
+								viewMode === "overlay"
 									? "bg-white text-teal-600 shadow-sm"
 									: "text-stone-500 hover:text-stone-700"
 							)}
 						>
 							<Layers className='w-3.5 h-3.5' />
-							Blend
+							Overlay
 						</button>
 						<button
 							onClick={() => handleViewMode("mask")}
@@ -405,7 +395,7 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 				</div>
 				<div className='bg-stone-100 rounded-xl p-4'>
 					<h3 className='text-sm font-medium text-stone-500 mb-3 flex items-center gap-2'>
-						{viewMode === "blend" ? <Layers className='w-4 h-4' /> : <FileImage className='w-4 h-4' />}
+						{viewMode === "overlay" ? <Layers className='w-4 h-4' /> : <FileImage className='w-4 h-4' />}
 						{rightPanelLabel}
 					</h3>
 					<div
@@ -433,7 +423,7 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 									draggable={false}
 								/>
 							) : (
-								<div className='text-stone-400 text-sm'>Loading blend...</div>
+								<div className='text-stone-400 text-sm'>Loading overlay...</div>
 							)}
 						</div>
 					</div>
@@ -450,7 +440,7 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 				animate={{ opacity: 1, y: 0 }}
 				transition={{ delay: 0.4 }}
 			>
-				<h3 className='text-lg font-semibold text-stone-800 mb-4'>Export Your Results</h3>
+				<h3 className='text-lg font-semibold text-stone-800 mb-4'>Download</h3>
 
 				<div className='grid sm:grid-cols-3 gap-3 mb-6'>
 					<motion.button
@@ -460,26 +450,25 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 						whileTap={{ scale: 0.98 }}
 					>
 						<Download className='w-4 h-4 text-teal-600' />
-						<span className='font-medium text-stone-700'>Mask PNG</span>
+						<span className='font-medium text-stone-700'>Mask (PNG)</span>
 					</motion.button>
 					<motion.button
-						onClick={() => handleDownload("blend")}
-						disabled={!blendedImage}
-						className='flex items-center justify-center gap-2 px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl hover:border-teal-400 hover:bg-teal-50 transition-all disabled:opacity-50 disabled:cursor-not-allowed'
-						whileHover={{ scale: blendedImage ? 1.02 : 1 }}
-						whileTap={{ scale: blendedImage ? 0.98 : 1 }}
+						onClick={() => handleDownload("overlay")}
+						className='flex items-center justify-center gap-2 px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl hover:border-teal-400 hover:bg-teal-50 transition-all'
+						whileHover={{ scale: 1.02 }}
+						whileTap={{ scale: 0.98 }}
 					>
 						<Layers className='w-4 h-4 text-teal-600' />
-						<span className='font-medium text-stone-700'>Blend PNG</span>
+						<span className='font-medium text-stone-700'>Overlay (PNG)</span>
 					</motion.button>
 					<motion.button
-						onClick={() => handleDownload("metadata")}
+						onClick={() => handleDownload("classes")}
 						className='flex items-center justify-center gap-2 px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl hover:border-teal-400 hover:bg-teal-50 transition-all'
 						whileHover={{ scale: 1.02 }}
 						whileTap={{ scale: 0.98 }}
 					>
 						<FileJson className='w-4 h-4 text-teal-600' />
-						<span className='font-medium text-stone-700'>Metadata JSON</span>
+						<span className='font-medium text-stone-700'>Classes (JSON)</span>
 					</motion.button>
 				</div>
 

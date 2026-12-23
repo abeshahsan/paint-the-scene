@@ -6,7 +6,7 @@ pip install -r requirements.txt
 
 ## The three models
 
-Measured on all 2000 validation photos of ADE20K, which has 150 classes. The time is per photo (683 x 512 or similar) on an RTX 4050 Laptop GPU, resizing included.
+Measured on all 2000 validation photos of ADE20K, which has 150 classes. The time per photo (683 x 512 or similar) is the median of 100 of them on an RTX 4050 Laptop GPU, resizing included.
 
 | Option | Model | mIoU | mIoU, published | Pixels right | Time |
 |---|---|---|---|---|---|
@@ -21,3 +21,7 @@ The app uses published weights: nothing was trained for these scores. To measure
 ```
 python -m scripts.eval
 ```
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The model weights are not part of this repo and have their own licences; those of SegFormer and Mask2Former allow non-commercial use only.

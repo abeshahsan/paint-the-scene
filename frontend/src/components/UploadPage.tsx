@@ -13,19 +13,19 @@ const MODELS: ModelOption[] = [
 	{
 		id: "fast",
 		name: "Fast",
-		description: "Quick results with good accuracy. Best for quick testing.",
+		description: "The quickest. Good for a first look; small things and edges are rougher.",
 		icon: Zap,
 	},
 	{
 		id: "balanced",
 		name: "Balanced",
-		description: "Good balance between speed and accuracy.",
+		description: "Cleaner shapes than Fast, still quick.",
 		icon: Target,
 	},
 	{
 		id: "accurate",
 		name: "Accurate",
-		description: "Highest accuracy but slower processing. Best for final results.",
+		description: "The best result, and the slowest.",
 		icon: Crown,
 	},
 ];
@@ -219,7 +219,7 @@ export default function UploadPage() {
 				animate={{ opacity: 1 }}
 				transition={{ delay: 0.5 }}
 			>
-				Supports JPG/PNG up to 10MB • No account needed
+				JPG or PNG, up to 10 MB
 			</motion.p>
 		</motion.div>
 	);

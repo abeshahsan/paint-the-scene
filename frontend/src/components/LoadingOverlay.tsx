@@ -45,9 +45,9 @@ export default function LoadingOverlay({ modelName, onCancel }: LoadingOverlayPr
 					</div>
 				</div>
 
-				<h2 className='text-xl font-semibold text-stone-800 mb-2'>Segmenting Your Image</h2>
+				<h2 className='text-xl font-semibold text-stone-800 mb-2'>Finding what's in the photo</h2>
 				<p className='text-stone-500 mb-4'>
-					Est. time: <span className='font-medium text-stone-700'>10-30 seconds</span>
+					Usually under a second. The first photo takes longer, while the model loads.
 				</p>
 
 				{/* Progress dots */}

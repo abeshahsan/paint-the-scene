@@ -1,16 +1,12 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Home, Search } from 'lucide-react';
-import SEO from '../components/SEO';
+import PageTitle from '../components/PageTitle';
 
 export default function NotFoundPage() {
   return (
     <>
-      <SEO 
-        title="Page Not Found"
-        description="The page you're looking for doesn't exist. Return to the Paint the Scene homepage."
-        noIndex={true}
-      />
+      <PageTitle title="Page not found" />
       <main 
         className="min-h-[calc(100vh-73px)] flex items-center justify-center px-4"
         role="main"
