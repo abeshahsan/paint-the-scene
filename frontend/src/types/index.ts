@@ -1,10 +1,6 @@
-import type { LucideIcon } from "lucide-react";
-
-export interface ModelOption {
-	id: string;
-	name: string;
-	description: string;
-	icon?: LucideIcon;
+export interface Photo {
+	file: File;
+	url: string; // lets the page show the file
 }
 
 export interface SegmentClass {
@@ -14,21 +10,10 @@ export interface SegmentClass {
 }
 
 export interface SegmentationResult {
-	success: boolean;
-	mask: string; // blob URL for PNG
-	overlay?: string; // blob URL for overlay PNG (if requested)
-	original?: string; // blob URL for original (if requested)
+	mask: string; // PNG as a data URL
 	height: number;
 	width: number;
 	classes: SegmentClass[]; // largest first
 	model: string;
-	imageName: string; // added client-side
+	imageName: string; // added by the page
 }
-
-export interface UploadError {
-	type: "size" | "format" | "network" | "unknown";
-	message: string;
-	details?: string;
-}
-
-export type AppState = "upload" | "processing" | "results" | "error";

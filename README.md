@@ -2,11 +2,12 @@
 
 A web app that names every pixel of a photo: sky, road, person, chair and so on, 150 classes in all (semantic segmentation). It runs on your own computer.
 
-![A photo, its mask and the list of what is in it](images/result.png)
+![The photo, the result with every class in its own colour, and the list of what is in it](images/result.png)
 
 - Three models to choose from, from fast to accurate.
-- A list of what is in the photo, with the share of each class. Select one to see where it is.
-- The mask, the overlay and the list of classes can be downloaded.
+- The photo and the result side by side, or the result alone. A slider sets how strongly the mask covers the photo.
+- A list of what is in the photo, with the share of each class. Select one, or click it in the picture, to colour only that.
+- The photo with its mask, the mask alone and the list of classes can be downloaded.
 
 ## Run it
 
