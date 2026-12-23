@@ -16,7 +16,8 @@ import {
 	Square,
 } from "lucide-react";
 import clsx from "clsx";
-import type { SegmentationResult } from "../types";
+import ClassLegend from "./ClassLegend";
+import type { SegmentClass, SegmentationResult } from "../types";
 
 interface ResultsViewProps {
 	result: SegmentationResult;
@@ -33,6 +34,8 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 	const [viewMode, setViewMode] = useState<ViewMode>("mask");
 	const [blendedImage, setBlendedImage] = useState<string | null>(null);
 	const [blendOpacity, setBlendOpacity] = useState(0.5);
+	const [selectedClass, setSelectedClass] = useState<SegmentClass | null>(null);
+	const [highlightImage, setHighlightImage] = useState<string | null>(null);
 
 	// Pan/drag state
 	const [isDragging, setIsDragging] = useState(false);
@@ -82,6 +85,62 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 
 		createBlendedImage();
 	}, [viewMode, originalImage, result.mask, blendOpacity]);
+
+	// Show where the selected class is: keep it clear and fade the rest of the photo
+	useEffect(() => {
+		if (!selectedClass) return;
+		let cancelled = false; // set when another class is selected before this one is ready
+
+		const createHighlightImage = async () => {
+			const [origImg, maskImg] = await Promise.all([
+				loadImage(originalImage),
+				loadImage(result.mask),
+			]);
+			if (cancelled) return;
+
+			const canvas = document.createElement("canvas");
+			const ctx = canvas.getContext("2d");
+			if (!ctx) return;
+			canvas.width = maskImg.width;
+			canvas.height = maskImg.height;
+
+			// Every class has its own colour, so the mask's colours tell which pixels to keep
+			ctx.drawImage(maskImg, 0, 0);
+			const cover = ctx.getImageData(0, 0, canvas.width, canvas.height);
+			const pixels = cover.data; // red, green, blue, opacity of each pixel in turn
+			const red = parseInt(selectedClass.color.slice(1, 3), 16);
+			const green = parseInt(selectedClass.color.slice(3, 5), 16);
+			const blue = parseInt(selectedClass.color.slice(5, 7), 16);
+
+			for (let i = 0; i < pixels.length; i += 4) {
+				const isSelected = pixels[i] === red && pixels[i + 1] === green && pixels[i + 2] === blue;
+				pixels[i] = pixels[i + 1] = pixels[i + 2] = 255; // white
+				pixels[i + 3] = isSelected ? 0 : 215; // see-through on the class, nearly solid elsewhere
+			}
+			ctx.putImageData(cover, 0, 0);
+
+			// Put the photo behind that white cover
+			ctx.globalCompositeOperation = "destination-over";
+			ctx.drawImage(origImg, 0, 0, canvas.width, canvas.height);
+			setHighlightImage(canvas.toDataURL("image/jpeg", 0.9));
+		};
+
+		createHighlightImage();
+		return () => {
+			cancelled = true;
+		};
+	}, [selectedClass, originalImage, result.mask]);
+
+	const handleSelectClass = (segmentClass: SegmentClass | null) => {
+		setHighlightImage(null);
+		setSelectedClass(segmentClass);
+	};
+
+	// Choosing Mask or Blend also ends the highlight
+	const handleViewMode = (mode: ViewMode) => {
+		handleSelectClass(null);
+		setViewMode(mode);
+	};
 
 	const handleZoomIn = () => setZoom((z) => Math.min(z + 25, 300));
 	const handleZoomOut = () => setZoom((z) => Math.max(z - 25, 25));
@@ -154,9 +213,11 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 			document.body.removeChild(link);
 		} else if (type === "metadata") {
 			const metadata = JSON.stringify({
-				classes: result.classes,
+				image: result.imageName,
 				width: result.width,
 				height: result.height,
+				model: result.model,
+				classes: result.classes,
 			}, null, 2);
 			const url = `data:application/json;charset=utf-8,${encodeURIComponent(metadata)}`;
 			const link = document.createElement("a");
@@ -169,8 +230,13 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 	};
 
 	// Get the right panel image based on view mode
-	const rightPanelImage = viewMode === "blend" ? blendedImage : result.mask;
-	const rightPanelLabel = viewMode === "blend" ? "Blended Overlay" : "Segmentation Mask";
+	let rightPanelImage = viewMode === "blend" ? blendedImage : result.mask;
+	let rightPanelLabel = viewMode === "blend" ? "Blended Overlay" : "Segmentation Mask";
+	if (selectedClass) {
+		// The highlight takes a moment to draw; keep the last picture until it's ready
+		rightPanelImage = highlightImage ?? rightPanelImage;
+		rightPanelLabel = `Only: ${selectedClass.name}`;
+	}
 
 	return (
 		<motion.div
@@ -266,7 +332,7 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 
 					<div className='flex bg-stone-100 rounded-lg p-1'>
 						<button
-							onClick={() => setViewMode("blend")}
+							onClick={() => handleViewMode("blend")}
 							className={clsx(
 								"flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all",
 								viewMode === "blend"
@@ -278,7 +344,7 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 							Blend
 						</button>
 						<button
-							onClick={() => setViewMode("mask")}
+							onClick={() => handleViewMode("mask")}
 							className={clsx(
 								"flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all",
 								viewMode === "mask"
@@ -371,6 +437,9 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 					</div>
 				</div>
 			</motion.div>
+
+			{/* What each colour means */}
+			<ClassLegend classes={result.classes} selected={selectedClass} onSelect={handleSelectClass} />
 
 			{/* Export Section */}
 			<motion.div

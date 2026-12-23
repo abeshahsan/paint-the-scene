@@ -8,7 +8,7 @@ import io
 import base64
 
 from inference.predictor import run_inference
-from inference.visualize import color_mask
+from inference.visualize import color_mask, find_classes
 from utils.constants import PROJECT_ROOT
 from utils.model_utils import load_model
 import logging
@@ -30,9 +30,6 @@ app.add_middleware(
 DIST_DIR = Path(f"{PROJECT_ROOT}/frontend/dist")
 INDEX = DIST_DIR / "index.html"
 MOCK_MASK_PATH = Path("photo-bugs.png")
-
-# Manual classnames for postprocessing (edit as needed)
-CLASS_NAMES = ["background", "person", "car", "building", "vegetation"]
 
 
 # Serve static assets
@@ -63,7 +60,7 @@ async def segment(
     Query params:
     - mask_format: "png" or "json" (default: "png")
 
-    Returns JSON with base64-encoded mask.
+    Returns JSON with the base64-encoded mask and the classes found in the photo.
     """
     # Load uploaded image to get dimensions
     img = Image.open(image.file)
@@ -92,7 +89,7 @@ async def segment(
         "success": True,
         "width": width,
         "height": height,
-        "classes": CLASS_NAMES,
+        "classes": find_classes(classes),
         "model": model,
     }
 

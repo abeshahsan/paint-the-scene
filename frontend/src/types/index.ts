@@ -7,6 +7,12 @@ export interface ModelOption {
 	icon?: LucideIcon;
 }
 
+export interface SegmentClass {
+	name: string;
+	color: string; // like "#06e6e6"
+	percent: number; // share of the photo
+}
+
 export interface SegmentationResult {
 	success: boolean;
 	mask: string; // blob URL for PNG
@@ -14,7 +20,8 @@ export interface SegmentationResult {
 	original?: string; // blob URL for original (if requested)
 	height: number;
 	width: number;
-	classes: string[];
+	classes: SegmentClass[]; // largest first
+	model: string;
 	imageName: string; // added client-side
 }
 

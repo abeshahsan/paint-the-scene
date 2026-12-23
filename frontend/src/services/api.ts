@@ -28,6 +28,7 @@ export async function segmentImage(
 		width: data.width,
 		height: data.height,
 		classes: data.classes,
+		model: data.model,
 		imageName: file.name,
 	};
 }

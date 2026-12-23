@@ -1,30 +1,31 @@
-from PIL import Image
 import numpy as np
+from PIL import Image
 
-def _build_color_palette(num_classes: int) -> list[int]:
-    """Generate a deterministic RGB palette for up to 256 classes."""
-    palette = [0] * (num_classes * 3)
-    for label in range(num_classes):
-        lab = label
-        r = g = b = 0
-        i = 0
-        while lab:
-            r |= ((lab >> 0) & 1) << (7 - i)
-            g |= ((lab >> 1) & 1) << (7 - i)
-            b |= ((lab >> 2) & 1) << (7 - i)
-            lab >>= 3
-            i += 1
-        palette[label * 3 : label * 3 + 3] = [r, g, b]
-    return palette
+from inference.classes import CLASSES
 
 
-def _apply_colormap(mask: np.ndarray, palette: list[int]) -> Image.Image:
-    color_mask = Image.fromarray(mask.astype("uint8"), mode="P")
-    color_mask.putpalette(palette)
-    return color_mask.convert("RGB")
-
-
-def color_mask(classes: np.ndarray) -> Image.Image:
+def color_mask(classes):
     """Turn class numbers (height, width) into a picture, one colour per class."""
-    palette = _build_color_palette(150)
-    return _apply_colormap(classes, palette)
+    # A table with one row (r, g, b) per class. Indexing it with the class numbers
+    # looks up the colour of every pixel at once.
+    colors = np.array([color for name, color in CLASSES], dtype=np.uint8)
+    return Image.fromarray(colors[classes])
+
+
+def find_classes(classes):
+    """List the classes in the photo, largest first: name, colour, share in percent."""
+    counts = np.bincount(classes.flatten(), minlength=len(CLASSES))
+
+    found = []
+    for (name, (r, g, b)), count in zip(CLASSES, counts):
+        if count > 0:
+            found.append(
+                {
+                    "name": name,
+                    "color": f"#{r:02x}{g:02x}{b:02x}",  # the way CSS writes colours
+                    "percent": round(100 * int(count) / classes.size, 2),
+                }
+            )
+
+    found.sort(key=lambda item: item["percent"], reverse=True)
+    return found
