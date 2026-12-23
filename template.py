@@ -159,7 +159,7 @@ def create_project_structure(structure: List[str]) -> None:
                 content = (
                     "from setuptools import setup, find_packages\n\n"
                     "setup(\n"
-                    "    name='end-to-end-semantic-segmentation',\n"
+                    "    name='paint-the-scene',\n"
                     "    packages=find_packages(),\n"
                     "    install_requires=[],  # Add your dependencies here\n"
                     ")\n"

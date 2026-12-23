@@ -69,7 +69,7 @@ export default function UploadPage() {
 
 		setAppState("processing");
 		try {
-			const segmentationResult = await segmentImage(selectedFile);
+			const segmentationResult = await segmentImage(selectedFile, { model: selectedModel });
 			setResult(segmentationResult);
 			setAppState("results");
 		} catch (err) {
@@ -80,7 +80,7 @@ export default function UploadPage() {
 			});
 			setAppState("error");
 		}
-	}, [selectedFile]);
+	}, [selectedFile, selectedModel]);
 
 	const handleCancel = useCallback(() => {
 		setAppState("upload");
@@ -138,9 +138,9 @@ export default function UploadPage() {
 					animate={{ scale: 1, opacity: 1 }}
 					transition={{ delay: 0.1 }}
 				>
-					<h1 className='text-4xl font-bold text-stone-800 mb-4 tracking-tight'>Semantic Segmentation</h1>
+					<h1 className='text-4xl font-bold text-stone-800 mb-4 tracking-tight'>Paint the Scene</h1>
 					<p className='text-stone-500 max-w-md mx-auto text-lg'>
-						Upload an image to segment it semantically. No account needed.
+						Upload a photo and see everything in it coloured by what it is: sky, road, people, furniture and more.
 					</p>
 				</motion.div>
 			</div>

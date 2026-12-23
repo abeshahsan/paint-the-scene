@@ -136,7 +136,7 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 
 	const handleDownload = (type: "mask" | "blend" | "metadata") => {
 		const baseName = result.imageName.replace(/\.[^/.]+$/, "");
-		const prefix = `segment_ai_${baseName}`;
+		const prefix = `paint_the_scene_${baseName}`;
 
 		if (type === "mask") {
 			const link = document.createElement("a");

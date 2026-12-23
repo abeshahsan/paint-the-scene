@@ -1,170 +1,65 @@
-import logging
-from typing import List, Union
-
 import numpy as np
 import torch
+import torch.nn.functional as F
 from PIL import Image
 
-from datasets.transforms import SegformerTransform
-from exceptions import InferenceException, TrainingException
-from models import HFSegformer
+# Average colour and spread of the ImageNet photos.
+# The models were trained on photos normalised with these numbers.
+IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
-logger = logging.getLogger(__name__)
-
-
-def _build_color_palette(num_classes: int) -> list[int]:
-    """Generate a deterministic RGB palette for up to 256 classes."""
-    palette = [0] * (num_classes * 3)
-    for label in range(num_classes):
-        lab = label
-        r = g = b = 0
-        i = 0
-        while lab:
-            r |= ((lab >> 0) & 1) << (7 - i)
-            g |= ((lab >> 1) & 1) << (7 - i)
-            b |= ((lab >> 2) & 1) << (7 - i)
-            lab >>= 3
-            i += 1
-        palette[label * 3 : label * 3 + 3] = [r, g, b]
-    return palette
+# The scores hold 150 numbers per pixel, so a full size phone photo would need
+# several GB of memory. The class of each pixel is picked at this size at most.
+MAX_SCORE_SIDE = 1024
 
 
-def _apply_colormap(mask: "np.ndarray", palette: list[int]) -> Image.Image:
-    color_mask = Image.fromarray(mask.astype("uint8"), mode="P")
-    color_mask.putpalette(palette)
-    return color_mask.convert("RGB")
+def prepare_image(image, short_side):
+    """Turn a photo into the tensor a model expects: (1, 3, height, width)."""
+    width, height = image.size
+
+    # Same scale for both sides, so the photo keeps its shape.
+    scale = short_side / min(width, height)
+
+    # A very long photo (a panorama) would become huge, so limit the longer side.
+    longest = max(width, height) * scale
+    if longest > 4 * short_side:
+        scale = scale * (4 * short_side) / longest
+
+    # The models shrink the photo by 32 inside, so use multiples of 32.
+    new_width = max(32, round(width * scale / 32) * 32)
+    new_height = max(32, round(height * scale / 32) * 32)
+    image = image.resize((new_width, new_height), Image.Resampling.BILINEAR)
+
+    pixels = np.array(image, dtype=np.float32) / 255
+    pixels = (pixels - IMAGENET_MEAN) / IMAGENET_STD
+
+    pixels = torch.from_numpy(pixels)
+    pixels = pixels.permute(2, 0, 1)  # (height, width, 3) -> (3, height, width)
+    return pixels.unsqueeze(0)  # add the batch dimension
 
 
-def run_inference(
-    model: HFSegformer,
-    transform: SegformerTransform,
-    images: Union[
-        np.ndarray,
-        Image.Image,
-        torch.Tensor,
-        List[Union[np.ndarray, Image.Image, torch.Tensor]],
-    ],
-    return_type: str = "numpy",
-    device: Union[str, torch.device] = "cpu",
-    colormap: bool = True,
-) -> Union[
-    np.ndarray,
-    Image.Image,
-    torch.Tensor,
-    List[Union[np.ndarray, Image.Image, torch.Tensor]],
-]:
-    """
-    Run inference on in-memory images and return predictions.
+def run_inference(model, image):
+    """Return the class number of every pixel of the photo: (height, width)."""
+    width, height = image.size
+    pixels = prepare_image(image, model.short_side).to(model.device)
 
-    Args:
-        model: Preloaded HFSegformer model.
-        transform: Preloaded SegformerTransform for preprocessing.
-        images: Single image or list of images (numpy arrays, PIL Images, or torch Tensors).
-        return_type: "numpy", "pil", or "tensor" to specify output format.
-        device: Device to run inference on ("cpu" or "cuda").
-        colormap: Whether to apply color map to output masks.
-    Returns:
-        Single prediction or list of predictions in specified format.
-    Raises:
-        InferenceException: If inference fails.
-    """
+    # Size at which the class of each pixel is picked.
+    scale = min(1, MAX_SCORE_SIDE / max(width, height))
+    score_size = (max(1, round(height * scale)), max(1, round(width * scale)))
 
-    logger.info("Starting inference (in-memory) process")
+    with torch.no_grad():
+        scores = model.get_scores(pixels)
 
-    try:
-        model = model.to(device)
-        model.eval()
-        num_classes = getattr(model.config, "num_labels", 150)
-        palette = _build_color_palette(num_classes)
+        # The scores come out smaller than the photo. Enlarge them first and pick
+        # the class after that: the edges come out smooth instead of blocky.
+        scores = F.interpolate(
+            scores, size=score_size, mode="bilinear", align_corners=False
+        )
+        classes = scores.argmax(dim=1)[0]
 
-    except Exception as e:
-        raise TrainingException(
-            f"Failed to set up model and transforms: {str(e)}"
-        ) from e
+    classes = classes.cpu().numpy().astype(np.uint8)
 
-    def _to_pil(img: Union[np.ndarray, Image.Image, torch.Tensor]) -> Image.Image:
-        if isinstance(img, Image.Image):
-            return img.convert("RGB")
-        if isinstance(img, np.ndarray):
-            arr = img
-            if arr.dtype != np.uint8:
-                if arr.max() <= 1.0:
-                    arr = (arr * 255).astype("uint8")
-                else:
-                    arr = arr.astype("uint8")
-            if arr.ndim == 3 and arr.shape[2] == 3:
-                return Image.fromarray(arr).convert("RGB")
-            if arr.ndim == 2:
-                return Image.fromarray(arr).convert("RGB")
-            raise InferenceException("Unsupported numpy array shape for image")
-        if isinstance(img, torch.Tensor):
-            arr = img.detach().cpu().numpy()
-            if arr.ndim == 3 and arr.shape[0] in (1, 3, 4):
-                arr = np.transpose(arr, (1, 2, 0))
-            if arr.dtype != np.uint8:
-                if arr.max() <= 1.0:
-                    arr = (arr * 255).astype("uint8")
-                else:
-                    arr = arr.astype("uint8")
-            if arr.ndim == 3 and arr.shape[2] == 3:
-                return Image.fromarray(arr).convert("RGB")
-            if arr.ndim == 2:
-                return Image.fromarray(arr).convert("RGB")
-            raise InferenceException("Unsupported tensor shape for image")
-        raise InferenceException("Unsupported image type for conversion to PIL")
-
-    single_input = False
-    if not isinstance(images, list):
-        images = [images]
-        single_input = True
-
-    try:
-        results: List[Union[np.ndarray, Image.Image, torch.Tensor]] = []
-
-        for img in images:
-            pil_img = _to_pil(img)
-            input_tensor = transform(images=pil_img).unsqueeze(0).to(device)
-            with torch.no_grad():
-                logits = model(input_tensor).logits
-                preds = torch.argmax(logits, dim=1).squeeze(0)
-
-            if return_type == "tensor":
-                if colormap:
-                    out_np = preds.detach().cpu().numpy().astype("uint8")
-                    colorized_mask = _apply_colormap(out_np, palette)
-                    colorized_mask = colorized_mask.resize(
-                        pil_img.size, Image.Resampling.NEAREST
-                    )
-                    arr = np.array(colorized_mask)
-                    out = torch.from_numpy(np.transpose(arr, (2, 0, 1))).to(torch.uint8)
-                else:
-                    out = preds.detach().cpu()
-            elif return_type == "pil":
-                out_np = preds.detach().cpu().numpy().astype("uint8")
-                if colormap:
-                    colorized_mask = _apply_colormap(out_np, palette)
-                    colorized_mask = colorized_mask.resize(
-                        pil_img.size, Image.Resampling.NEAREST
-                    )
-                    out = colorized_mask
-                else:
-                    gray = Image.fromarray(out_np, mode="L")
-                    gray = gray.resize(pil_img.size, Image.Resampling.NEAREST)
-                    out = gray
-            else:  # default to numpy
-                if colormap:
-                    out_np = preds.detach().cpu().numpy().astype("uint8")
-                    colorized_mask = _apply_colormap(out_np, palette)
-                    colorized_mask = colorized_mask.resize(
-                        pil_img.size, Image.Resampling.NEAREST
-                    )
-                    out = np.array(colorized_mask)
-                else:
-                    out = preds.detach().cpu().numpy()
-
-            results.append(out)
-
-        return results[0] if single_input else results
-
-    except Exception as e:
-        raise InferenceException(f"Inference failed: {str(e)}") from e
+    # Class numbers must not be mixed, so the last resize copies the nearest pixel.
+    class_image = Image.fromarray(classes)
+    class_image = class_image.resize((width, height), Image.Resampling.NEAREST)
+    return np.array(class_image)

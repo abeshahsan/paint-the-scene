@@ -1,27 +1,17 @@
-import logging
+import torch
 
-logger = logging.getLogger(__name__)
+from models import DeepLabV3PlusModel, Mask2FormerModel, SegformerModel
 
-AVAILABLE_MODELS = ["HFSegformer"]
-AVAILABLE_MODEL_TYPES = ["accurate", "fast", "balanced"]
 
-def select_model(model_type: str):
-    if model_type == "accurate":
-        return "HFSegformer"
-    elif model_type == "fast":
-        return "HFSegformer"  # Placeholder for a fast model
+def load_model(model_type):
+    """Load the model for the user's choice: "fast", "balanced" or "accurate"."""
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+
+    if model_type == "fast":
+        return SegformerModel(device)
     elif model_type == "balanced":
-        return "HFSegformer"  # Placeholder for a balanced model
+        return DeepLabV3PlusModel(device)
+    elif model_type == "accurate":
+        return Mask2FormerModel(device)
     else:
         raise ValueError(f"Unknown model type: {model_type}")
-
-def load_model(model_name: str):
-    if model_name == "HFSegformer":
-        from models import HFSegformer
-        from datasets.transforms import SegformerTransform
-
-        model = HFSegformer.from_pretrained("nvidia/segformer-b0-finetuned-ade-512-512")
-        transform = SegformerTransform.from_pretrained(
-            "nvidia/segformer-b0-finetuned-ade-512-512"
-        )
-        return model, transform

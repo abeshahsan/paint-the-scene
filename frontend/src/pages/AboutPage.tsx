@@ -191,7 +191,7 @@ export default function AboutPage() {
 							This project is open source. Check out the code and contribute on GitHub.
 						</p>
 						<motion.a
-							href='https://github.com/abeshahsan/end-to-end-semantic-segmentation'
+							href='https://github.com/abeshahsan/paint-the-scene'
 							target='_blank'
 							rel='noopener noreferrer'
 							className='inline-flex items-center gap-2 px-5 py-2.5 bg-white text-stone-800 rounded-xl font-medium hover:bg-stone-100 transition-colors'

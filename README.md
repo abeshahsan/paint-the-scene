@@ -1,4 +1,4 @@
-# end-to-end-semantic-segmentation
+# Paint the Scene
 
 ```
 pip install -r requirements.txt

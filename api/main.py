@@ -3,15 +3,14 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageOps
 import io
 import base64
-import numpy as np
-import torch
 
 from inference.predictor import run_inference
+from inference.visualize import color_mask
 from utils.constants import PROJECT_ROOT
-from utils.model_utils import load_model, select_model
+from utils.model_utils import load_model
 import logging
 
 logger = logging.getLogger(__name__)
@@ -67,21 +66,16 @@ async def segment(
     Returns JSON with base64-encoded mask.
     """
     # Load uploaded image to get dimensions
-    img = Image.open(image.file).convert("RGB")
+    img = Image.open(image.file)
+    # Phones save photos sideways with a "rotate me" note; turn the photo upright
+    img = ImageOps.exif_transpose(img).convert("RGB")
     width, height = img.size
 
-    # Run inference via models.infer_image (returns HxW numpy array of class ids)
+    # Find the class of every pixel, then turn the class numbers into colours
     try:
-        model_obj, transform = load_model(select_model(model))
-        mask_img = run_inference(
-            model=model_obj,
-            transform=transform,
-            images=img,
-            return_type="pil",
-            device="cuda" if torch.cuda.is_available() else "cpu",
-            colormap=True,
-        )
-
+        segmentation_model = load_model(model)
+        classes = run_inference(segmentation_model, img)
+        mask_img = color_mask(classes)
     except Exception:
         logger.exception("Inference failed")
         return JSONResponse(

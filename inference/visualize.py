@@ -22,3 +22,9 @@ def _apply_colormap(mask: np.ndarray, palette: list[int]) -> Image.Image:
     color_mask = Image.fromarray(mask.astype("uint8"), mode="P")
     color_mask.putpalette(palette)
     return color_mask.convert("RGB")
+
+
+def color_mask(classes: np.ndarray) -> Image.Image:
+    """Turn class numbers (height, width) into a picture, one colour per class."""
+    palette = _build_color_palette(150)
+    return _apply_colormap(classes, palette)
