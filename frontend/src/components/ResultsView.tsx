@@ -70,6 +70,11 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 	const containerRef2 = useRef<HTMLDivElement>(null);
 	const imageGridRef = useRef<HTMLDivElement>(null);
 
+	// Start at the top: the Process button is further down the previous page
+	useEffect(() => {
+		window.scrollTo({ top: 0, behavior: "instant" });
+	}, []);
+
 	// Draw the overlay when it is shown, and again when the opacity changes
 	useEffect(() => {
 		if (viewMode !== "overlay") return;

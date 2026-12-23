@@ -5,7 +5,6 @@ from pathlib import Path
 from threading import Lock
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
@@ -30,15 +29,6 @@ MAX_MEGAPIXELS = 50  # a small file can still unpack into a huge photo
 model_lock = Lock()
 
 app = FastAPI()
-
-# CORS middleware
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 # Serve static assets
 if INDEX.exists():

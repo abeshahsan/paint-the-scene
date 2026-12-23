@@ -1,9 +1,11 @@
+# What the app and scripts/eval.py need
+# These three are fixed to the versions the app was tested with. A newer torch would
+# install without GPU support, because its GPU build is at another address.
 --extra-index-url https://download.pytorch.org/whl/cu130
+torch==2.14.1
+torchvision==0.29.1
+transformers==5.27.1
 
-# The app: server and models
-torch
-torchvision
-transformers
 numpy
 pillow
 scipy
@@ -11,16 +13,3 @@ fastapi
 uvicorn
 python-multipart
 from-root
-
-# Training and notebooks only
-matplotlib
-scikit-learn
-tqdm
-ftfy
-albumentations
-wandb
-hydra-core
-pytorch-lightning
-torchmetrics
-jupyter
--e .

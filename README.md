@@ -1,18 +1,41 @@
 # Paint the Scene
 
+A web app that names every pixel of a photo: sky, road, person, chair and so on, 150 classes in all (semantic segmentation). It runs on your own computer.
+
+![A photo, its mask and the list of what is in it](images/result.png)
+
+- Three models to choose from, from fast to accurate.
+- A list of what is in the photo, with the share of each class. Select one to see where it is.
+- The mask, the overlay and the list of classes can be downloaded.
+
+## Run it
+
+You need Python 3.12 and Node 20.19 or newer. An NVIDIA GPU makes it faster but isn't required.
+
 ```
+git clone https://github.com/abeshahsan/paint-the-scene.git
+cd paint-the-scene
 pip install -r requirements.txt
+
+cd frontend
+npm ci
+npm run build
+cd ..
+
+python -m uvicorn api.main:app
 ```
+
+Then open http://127.0.0.1:8000. Installing downloads about 2 GB, mostly PyTorch. Each model is downloaded the first time you use it, about 1.2 GB for all three.
 
 ## The three models
-
-Measured on all 2000 validation photos of ADE20K, which has 150 classes. The time per photo (683 x 512 or similar) is the median of 100 of them on an RTX 4050 Laptop GPU, resizing included.
 
 | Option | Model | mIoU | mIoU, published | Pixels right | Time |
 |---|---|---|---|---|---|
 | Fast | SegFormer-B1 | 42.2% | 41.0% | 80.0% | 38 ms |
 | Balanced | DeepLabV3+ ResNet-101 | 45.8% | 45.5% | 81.8% | 120 ms |
 | Accurate | Mask2Former Swin-Large | 56.0% | 56.1% | 85.2% | 319 ms |
+
+The scores are measured on all 2000 validation photos of ADE20K. The time per photo (683 x 512 or similar) is the median of 100 of them on an RTX 4050 Laptop GPU, resizing included.
 
 mIoU counts every class the same, so rare classes weigh as much as wall or sky. That makes it much lower than the share of pixels that are right.
 
@@ -21,6 +44,16 @@ The app uses published weights: nothing was trained for these scores. To measure
 ```
 python -m scripts.eval
 ```
+
+## How it works
+
+1. The page sends the photo and the chosen model to the server (`frontend/`, `api/main.py`).
+2. The server turns the photo upright and resizes it, keeping its shape (`inference/predictor.py`).
+3. The model gives every position a score for each of the 150 classes (`models/`). SegFormer and Mask2Former come from Hugging Face Transformers. DeepLabV3+ is written in this repo and loads the weights published by OpenMMLab.
+4. The scores are enlarged first and the best class is picked after that, so the edges come out smooth.
+5. The class numbers become colours and a list of what is in the photo (`inference/visualize.py`).
+
+`training/`, `datasets/`, `configs/` and `scripts/train.py` hold a training pipeline for SegFormer, written with PyTorch Lightning and Hydra. A full training run hasn't been done, for lack of computing power. Its packages are in `requirements-training.txt`.
 
 ## Licence
 
