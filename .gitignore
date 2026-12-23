@@ -212,3 +212,6 @@ outputs/
 inference_inputs/
 inference_results/
 **/lightning_logs/
+
+# Own notes, kept on this PC
+docs/
