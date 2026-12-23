@@ -11,6 +11,7 @@ interface ErrorBannerProps {
 
 export default function ErrorBanner({ error, onDismiss, onRetry }: ErrorBannerProps) {
 	const isWarning = error.type === "format";
+	const title = error.type === "network" ? "Couldn't process the photo" : "Can't use this file";
 	const Icon = isWarning ? AlertCircle : AlertTriangle;
 
 	const externalLinks: Record<string, { text: string; url: string }> = {
@@ -47,7 +48,7 @@ export default function ErrorBanner({ error, onDismiss, onRetry }: ErrorBannerPr
 					</motion.div>
 					<div className='flex-1'>
 						<h3 className={clsx("font-semibold", isWarning ? "text-amber-800" : "text-rose-800")}>
-							{isWarning ? "Format Issue" : "Upload Error"}
+							{title}
 						</h3>
 						<p className={clsx("text-sm mt-1", isWarning ? "text-amber-700" : "text-rose-700")}>
 							{error.message}

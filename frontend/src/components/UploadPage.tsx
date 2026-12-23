@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, Zap, Target, Crown } from "lucide-react";
 import DropZone from "./DropZone";
@@ -37,6 +37,7 @@ export default function UploadPage() {
 	const [error, setError] = useState<UploadError | null>(null);
 	const [result, setResult] = useState<SegmentationResult | null>(null);
 	const [originalImageUrl, setOriginalImageUrl] = useState<string | null>(null);
+	const requestRef = useRef<AbortController | null>(null); // the running request, for Cancel
 
 	const handleFileSelect = useCallback((file: File) => {
 		const validation = validateFile(file);
@@ -67,22 +68,26 @@ export default function UploadPage() {
 	const handleProcess = useCallback(async () => {
 		if (!selectedFile) return;
 
+		const request = new AbortController();
+		requestRef.current = request;
+		setError(null);
 		setAppState("processing");
 		try {
-			const segmentationResult = await segmentImage(selectedFile, { model: selectedModel });
+			const segmentationResult = await segmentImage(selectedFile, selectedModel, request.signal);
 			setResult(segmentationResult);
 			setAppState("results");
 		} catch (err) {
+			if (request.signal.aborted) return; // cancelled by the user, not an error
 			setError({
 				type: "network",
-				message: "Processing failed",
-				details: err instanceof Error ? err.message : "An unexpected error occurred. Please try again.",
+				message: err instanceof Error ? err.message : "An unexpected error occurred. Please try again.",
 			});
 			setAppState("error");
 		}
 	}, [selectedFile, selectedModel]);
 
 	const handleCancel = useCallback(() => {
+		requestRef.current?.abort();
 		setAppState("upload");
 	}, []);
 
@@ -156,7 +161,7 @@ export default function UploadPage() {
 						<ErrorBanner
 							error={error}
 							onDismiss={handleDismissError}
-							onRetry={handleClearFile}
+							onRetry={error.type === "network" ? handleProcess : handleClearFile}
 						/>
 					</motion.div>
 				)}

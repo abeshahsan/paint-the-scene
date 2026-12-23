@@ -187,8 +187,10 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 		setZoom(100);
 	}, []);
 
+	const endpoint = `POST /api/segment?model=${result.model}`;
+
 	const handleCopyEndpoint = async () => {
-		await navigator.clipboard.writeText("POST /api/segment?mask_format=png");
+		await navigator.clipboard.writeText(endpoint);
 		setCopied(true);
 		setTimeout(() => setCopied(false), 2000);
 	};
@@ -484,7 +486,7 @@ export default function ResultsView({ result, originalImage, onBack, onNewImage 
 				<div className='flex items-center gap-2 p-3 bg-stone-50 rounded-lg border border-stone-100'>
 					<span className='text-sm text-stone-500'>API:</span>
 					<code className='flex-1 text-sm font-mono text-stone-600 truncate'>
-						POST /api/segment?mask_format=png
+						{endpoint}
 					</code>
 					<button
 						onClick={handleCopyEndpoint}

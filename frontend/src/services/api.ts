@@ -2,22 +2,28 @@ import type { SegmentationResult } from "../types";
 
 export async function segmentImage(
 	file: File,
-	options: { model?: string } = {}
+	model: string,
+	signal: AbortSignal // lets the page cancel the request
 ): Promise<SegmentationResult> {
 	const formData = new FormData();
 	formData.append("image", file);
 
-	const params = new URLSearchParams();
-	params.set("mask_format", "png");
-	if (options.model) params.set("model", options.model);
-
-	const response = await fetch(`/api/segment?${params}`, {
-		method: "POST",
-		body: formData,
-	});
+	let response: Response;
+	try {
+		response = await fetch(`/api/segment?model=${model}`, {
+			method: "POST",
+			body: formData,
+			signal,
+		});
+	} catch {
+		throw new Error("The server can't be reached. Check that it is running.");
+	}
 
 	if (!response.ok) {
-		throw new Error(`Server error: ${response.status}`);
+		// The server explains what went wrong in "detail"
+		const problem = await response.json().catch(() => null);
+		const detail = problem?.detail;
+		throw new Error(typeof detail === "string" ? detail : `The server failed (error ${response.status}).`);
 	}
 
 	const data = await response.json();
