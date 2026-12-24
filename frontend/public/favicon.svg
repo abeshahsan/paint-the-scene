@@ -1,8 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" rx="8" fill="#0f766e"/>
-  <g transform="translate(6.4 6.4) scale(0.8)" stroke="white" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/>
-    <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/>
-    <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>Paint the Scene</title>
+  <!-- Border: the whole shape once more, 0.5 unit larger on every side, behind everything -->
+  <g stroke="#d6d3d1" stroke-linecap="round">
+    <path d="M32 8V14M19 49.5L16 58M45 49.5L48 58" stroke-width="5"/>
+    <path d="M5.5 49.5H58.5" stroke-width="4"/>
   </g>
+  <rect x="7.5" y="11.5" width="49" height="38.5" rx="2.5" fill="#d6d3d1"/>
+  <!-- Easel: post and two legs -->
+  <path d="M32 8V14M19 49.5L16 58M45 49.5L48 58" stroke="#b06f35" stroke-width="4" stroke-linecap="round"/>
+  <!-- Canvas, not painted yet: grey sky, white ground -->
+  <rect x="8" y="12" width="48" height="38" rx="2" fill="#cccccc"/>
+  <path d="M8 50L40 33.7A72 72 0 0 1 56 32V50Z" fill="#eeeeee"/>
+  <!-- Sky: three strokes rising to the right, each thinning to a tip -->
+  <path d="M8 14a2 2 0 0 1 2-2H43A.53 .53 0 0 1 43.2 13C38 15.4 32.5 17.3 26 18.8C35 17.6 44 16.9 52.5 16.8A.63 .63 0 0 1 52.7 18C44.5 22 35.5 24.7 25 26.6C32.5 25.4 40 24.8 47 24.8A.62 .62 0 0 1 47.2 26C40 29 32 31.1 23 32H12L8 30.1Z" fill="#4ba1df"/>
+  <!-- Hill, finished. It runs under the ground strokes so no seam shows -->
+  <path d="M8 30.1A16 16 0 0 1 30.6 37.5L30 40L8 50Z" fill="#16806f"/>
+  <!-- Ground: two strokes, the upper one follows the edge of the slope -->
+  <path d="M8 50A72 72 0 0 1 40 33.7C44 32.8 47.5 32.7 51 33.2A.65 .65 0 0 1 51.2 34.4C43.5 39 34.5 42.8 25 45.6C31 44.2 37 43.4 43 43.3A.63 .63 0 0 1 43.2 44.5C38.5 47 33 48.8 28 50Z" fill="#f7ae30"/>
+  <!-- Ledge the canvas stands on -->
+  <path d="M5.5 49.5H58.5" stroke="#b06f35" stroke-width="3" stroke-linecap="round"/>
 </svg>

@@ -1,4 +1,3 @@
-import { Layers } from "lucide-react";
 import { Link, NavLink } from "react-router-dom";
 
 // The current page has a line under its name, so it doesn't depend on colour alone
@@ -12,9 +11,8 @@ export default function Header() {
 		<header className='bg-white border-b border-stone-200'>
 			<div className='h-14 max-w-400 mx-auto px-4 flex items-center gap-6 sm:gap-10'>
 				<Link to='/' className='flex items-center gap-2.5 text-lg font-semibold'>
-					<span className='p-1.5 rounded-lg bg-teal-700 text-white'>
-						<Layers className='w-5 h-5' />
-					</span>
+					{/* The name is right next to it, so screen readers skip the picture */}
+					<img src='/favicon.svg' alt='' width={32} height={32} />
 					Paint the Scene
 				</Link>
 				<nav className='h-full flex gap-5 font-medium'>
