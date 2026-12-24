@@ -1,99 +1,73 @@
-import logging
-from dataclasses import dataclass
-
 import pytorch_lightning as pl
 import torch
-import torchvision.transforms.functional as TF
-from sympy import beta
-from torchmetrics.classification import MulticlassAccuracy, MulticlassJaccardIndex
-from transformers import SegformerForSemanticSegmentation
+from torch.nn.functional import interpolate
 
-from exceptions import SegformerLitException
-
-logger = logging.getLogger(__name__)
-
-
-@dataclass
-class SegformerLitConfig:
-    num_classes: int
-    ignore_index: int
-    learning_rate: float
-    weight_decay: float
-    betas: tuple = (0.9, 0.999)
+from training.metrics import ConfusionMatrix
 
 
 class SegformerLitWrapper(pl.LightningModule):
-    def __init__(
-        self, model: SegformerForSemanticSegmentation, config: SegformerLitConfig
-    ):
-        try:
-            super().__init__()
-            self.model = model
-            self.config = config
-            self.criterion = torch.nn.CrossEntropyLoss(ignore_index=config.ignore_index)
-            self.acc = MulticlassAccuracy(
-                num_classes=config.num_classes, ignore_index=config.ignore_index
-            )
-            self.jaccard = MulticlassJaccardIndex(
-                num_classes=config.num_classes, ignore_index=config.ignore_index
-            )
-            self.save_hyperparameters(vars(config))
-        except Exception as e:
-            raise SegformerLitException(f"Initialization failed: {str(e)}") from e
+    """Tells Lightning how to train SegFormer and how to check it.
 
-    def forward(self, x):
-        return self.model(x)
+    Lightning runs the loops. This class only says what happens with one batch.
+    """
+
+    def __init__(
+        self, model, num_classes, ignore_index, learning_rate, weight_decay, power
+    ):
+        super().__init__()
+        self.save_hyperparameters(ignore=["model"])
+        self.model = model
+        self.criterion = torch.nn.CrossEntropyLoss(ignore_index=ignore_index)
+
+    def forward(self, images, size):
+        """Return a score for every class at every pixel."""
+        logits = self.model(images).logits
+        # SegFormer answers at a quarter of the photo's width and height.
+        return interpolate(logits, size=size, mode="bilinear", align_corners=False)
 
     def training_step(self, batch, batch_idx):
-        try:
-            images, masks = batch
-            outputs = self(images)
-            logits = TF.resize(
-                outputs.logits,
-                size=masks.shape[1:],
-                interpolation=TF.InterpolationMode.NEAREST,
-            )
-            preds = logits.argmax(dim=1)
-            loss = self.criterion(logits, masks)
-            self.log("train_loss", loss, prog_bar=True)
-            self.log("train_acc", self.acc(preds, masks), prog_bar=True)
-            self.log("train_miou", self.jaccard(preds, masks), prog_bar=True)
+        images, masks = batch
+        loss = self.criterion(self(images, masks.shape[1:]), masks)
+        self.log("train_loss", loss, on_step=True, on_epoch=True, prog_bar=True)
+        return loss
 
-            return loss
-        except Exception as e:
-            raise SegformerLitException(
-                f"Training step, batch {batch_idx}: {str(e)}"
-            ) from e
+    def on_validation_epoch_start(self):
+        self.matrix = ConfusionMatrix(self.hparams.num_classes)
 
     def validation_step(self, batch, batch_idx):
-        try:
-            images, masks = batch
-            outputs = self.model(images)
-            logits = outputs.logits
-            logits = TF.resize(
-                outputs.logits,
-                size=masks.shape[1:],
-                interpolation=TF.InterpolationMode.NEAREST,
-            )
-            preds = logits.argmax(dim=1)
-            loss = self.criterion(logits, masks)
-            self.log("val_loss", loss, prog_bar=True)
-            self.log("val_acc", self.acc(preds, masks), prog_bar=True)
-            self.log("val_miou", self.jaccard(preds, masks), prog_bar=True)
-            return loss
-        except Exception as e:
-            raise SegformerLitException(
-                f"Validation step, batch {batch_idx}: {str(e)}"
-            ) from e
+        images, masks = batch
+        logits = self(images, masks.shape[1:])
+        self.log("val_loss", self.criterion(logits, masks), prog_bar=True)
 
-    def on_train_epoch_end(self) -> None:
-        logger.info(f"Epoch {self.current_epoch} finished.")
+        predicted = logits.argmax(dim=1)
+        self.matrix.add(
+            predicted.cpu().numpy(), masks.cpu().numpy(), self.hparams.ignore_index
+        )
+
+    def on_validation_epoch_end(self):
+        # Worked out once from all the photos. An average of the scores of single
+        # batches would be a different, wrong number.
+        self.log("val_miou", self.matrix.mean_iou(), prog_bar=True)
+        self.log("val_accuracy", self.matrix.pixel_accuracy())
 
     def configure_optimizers(self):
-        optimizer = torch.optim.Adam(
-            self.model.parameters(),
-            lr=self.config.learning_rate,
-            weight_decay=self.config.weight_decay,
-            betas=self.config.betas,
+        # The encoder already knows pictures, so it changes slowly. The decoder
+        # starts from nothing, so it learns 10 times faster, as in the paper.
+        lr = self.hparams.learning_rate
+        optimizer = torch.optim.AdamW(
+            [
+                {"params": self.model.segformer.parameters(), "lr": lr},
+                {"params": self.model.decode_head.parameters(), "lr": lr * 10},
+            ],
+            weight_decay=self.hparams.weight_decay,
         )
-        return optimizer
+        # Bring the learning rate down to 0 over the whole run, a little every step.
+        scheduler = torch.optim.lr_scheduler.PolynomialLR(
+            optimizer,
+            total_iters=self.trainer.estimated_stepping_batches,
+            power=self.hparams.power,
+        )
+        return {
+            "optimizer": optimizer,
+            "lr_scheduler": {"scheduler": scheduler, "interval": "step"},
+        }

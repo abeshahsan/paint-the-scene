@@ -54,7 +54,18 @@ python -m scripts.eval
 4. The scores are enlarged first and the best class is picked after that, so the edges come out smooth.
 5. The class numbers become colours and a list of what is in the photo (`inference/visualize.py`).
 
-`training/`, `datasets/`, `configs/` and `scripts/train.py` hold a training pipeline for SegFormer, written with PyTorch Lightning and Hydra. A full training run hasn't been done, for lack of computing power. Its packages are in `requirements-training.txt`.
+## Training code
+
+`training/`, `datasets/`, `configs/` and `scripts/train.py` hold a training pipeline for SegFormer, written with PyTorch Lightning and Hydra. With ADE20K unpacked as above:
+
+```
+pip install -r requirements-training.txt
+python -m scripts.train
+```
+
+The settings are in `configs/train.yaml`. Each run saves its log, scores and best checkpoints in `logs/`.
+
+A full training run hasn't been done, for lack of computing power, and the app doesn't use this code. A short test shows that it learns: SegFormer-B0 on 2,000 of the 20,210 training photos, 6 rounds, 13 minutes on an RTX 4050 Laptop. On 200 validation photos the loss fell from 1.63 after the first round to 1.23, and mIoU rose from 7.7% to 13.8%.
 
 ## Licence
 

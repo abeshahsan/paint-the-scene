@@ -1,99 +1,74 @@
 import logging
-import os
+from pathlib import Path
 
 import pytorch_lightning as pl
-import torch
+from pytorch_lightning.callbacks import ModelCheckpoint
+from pytorch_lightning.loggers import CSVLogger
 from torch.utils.data import DataLoader
-from transformers import (
-    SegformerConfig,
-    SegformerForSemanticSegmentation,
-    SegformerImageProcessor,
-)
+from transformers import SegformerForSemanticSegmentation
 
 from datasets.segformer_dataset import ADE20KDataset
 from datasets.transforms import SegformerTransform
-from exceptions import TrainingException
 from models.lit_wrappers import SegformerLitWrapper
-from models.lit_wrappers.segformer_wrapper import SegformerLitConfig
 from utils.constants import PROJECT_ROOT
 
 logger = logging.getLogger(__name__)
 
 
-def run_training(cfg):
-    logger.info("Starting training process")
+def build_loaders(cfg):
+    transform = SegformerTransform.from_pretrained(cfg.model.pretrained_name)
+    root = Path(PROJECT_ROOT) / cfg.paths.dataset_root
 
-    try:
-        segformer_config = SegformerConfig.from_pretrained(
-            cfg.models.segformer.variant.b0.huggingface_name
-        )
+    train_dataset = ADE20KDataset(
+        root, cfg.paths.train_images, cfg.paths.train_masks, transform
+    )
+    val_dataset = ADE20KDataset(
+        root, cfg.paths.val_images, cfg.paths.val_masks, transform
+    )
+    logger.info(
+        "%d training photos, %d validation photos", len(train_dataset), len(val_dataset)
+    )
+    return (
+        DataLoader(train_dataset, **cfg.dataloader.train),
+        DataLoader(val_dataset, **cfg.dataloader.val),
+    )
 
-        segformerlit_config = SegformerLitConfig(
-            learning_rate=cfg.lit_wrapper.segformer.learning_rate,
-            weight_decay=cfg.lit_wrapper.segformer.weight_decay,
-            num_classes=cfg.dataset.num_classes,
-            ignore_index=cfg.dataset.ignore_index,
-        )
-    except Exception as e:
-        raise TrainingException(f"Failed to build configs: {e}")
 
-    logger.info("Configs built successfully")
+def build_model(cfg):
+    # The encoder comes trained on ImageNet. The decoder is new, with random
+    # weights, so transformers prints a list of "missing" decode_head weights.
+    model = SegformerForSemanticSegmentation.from_pretrained(
+        cfg.model.pretrained_name, num_labels=cfg.dataset.num_classes
+    )
+    # from_pretrained gives the model back ready for use, with dropout and batch
+    # norm switched off. Lightning keeps it that way, so switch them on here.
+    model.train()
 
-    try:
-        transform = SegformerTransform.from_pretrained(
-            cfg.models.segformer.variant.b0.huggingface_name
-        )
-        train_dataset = ADE20KDataset(
-            root=os.path.join(PROJECT_ROOT, cfg.paths.dataset_root),
-            img_dir=cfg.paths.train_images,
-            mask_dir=cfg.paths.train_masks,
-            transforms=transform,
-        )
-        val_dataset = ADE20KDataset(
-            root=os.path.join(PROJECT_ROOT, cfg.paths.dataset_root),
-            img_dir=cfg.paths.val_images,
-            mask_dir=cfg.paths.val_masks,
-            transforms=transform,
-        )
+    return SegformerLitWrapper(
+        model=model,
+        num_classes=cfg.dataset.num_classes,
+        ignore_index=cfg.dataset.ignore_index,
+        learning_rate=cfg.optimizer.learning_rate,
+        weight_decay=cfg.optimizer.weight_decay,
+        power=cfg.scheduler.power,
+    )
 
-        train_loader = DataLoader(dataset=train_dataset, **cfg.dataloader.train)
-        val_loader = DataLoader(dataset=val_dataset, **cfg.dataloader.val)
-    except Exception as e:
-        raise TrainingException(f"Failed to set up datasets or dataloaders: {e}")
 
-    try:
-        segformer_model = SegformerForSemanticSegmentation(segformer_config)
+def run_training(cfg, output_dir):
+    pl.seed_everything(cfg.seed, workers=True)
 
-        lit_model = SegformerLitWrapper(
-            model=segformer_model, config=segformerlit_config
-        )
-    except Exception as e:
-        raise TrainingException(f"Failed to set up models: {e}")
+    train_loader, val_loader = build_loaders(cfg)
+    lit_model = build_model(cfg)
 
-    logger.info("Model and transforms set up successfully")
+    checkpoint = ModelCheckpoint(dirpath=f"{output_dir}/checkpoints", **cfg.checkpoint)
+    trainer = pl.Trainer(
+        accelerator="auto",
+        devices=1,
+        logger=CSVLogger(output_dir, name="metrics", version=""),
+        callbacks=[checkpoint],
+        **cfg.trainer,
+    )
+    trainer.fit(lit_model, train_loader, val_loader)
 
-    try:
-
-        trainer = pl.Trainer(
-            max_epochs=cfg.trainer.max_epochs,
-            precision=cfg.trainer.precision,
-            log_every_n_steps=cfg.trainer.log_every_n_steps,
-            accelerator="gpu" if torch.cuda.is_available() else "cpu",
-            devices=1 if torch.cuda.is_available() else None,
-            enable_checkpointing=cfg.trainer.enable_checkpointing,
-            enable_progress_bar=cfg.trainer.enable_progress_bar,
-            enable_model_summary=cfg.trainer.enable_model_summary,
-            default_root_dir=cfg.trainer.default_root_dir,
-            limit_train_batches=10,
-        )
-    except Exception as e:
-        raise TrainingException(f"Failed to initialize trainer: {e}")
-
-    logger.info("Trainer initialized successfully")
-
-    try:
-        trainer.fit(
-            lit_model, train_dataloaders=train_loader, val_dataloaders=val_loader
-        )
-    except Exception as e:
-        raise TrainingException(f"Training failed: {e}")
+    logger.info("Best mIoU: %.4f", checkpoint.best_model_score)
+    logger.info("Best checkpoint: %s", checkpoint.best_model_path)

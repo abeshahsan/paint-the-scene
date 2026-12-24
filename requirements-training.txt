@@ -1,14 +1,11 @@
 # What the training code and the notebook need on top of the app
 -r requirements.txt
 
-matplotlib
-scikit-learn
-tqdm
-ftfy
-albumentations
-wandb
+# Training
 hydra-core
 pytorch-lightning
-torchmetrics
+
+# The notebook in experiments/
+matplotlib
 jupyter
 -e .

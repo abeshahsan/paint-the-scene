@@ -1,16 +1,16 @@
-import warnings
+"""Train SegFormer on ADE20K. The settings are in configs/train.yaml.
 
-warnings.filterwarnings("ignore")
+Run from the project folder:
+    python -m scripts.train
+    python -m scripts.train trainer.max_epochs=2 trainer.limit_val_batches=50
+"""
 
 import logging
-import os
-from pathlib import Path
 
 import hydra
-from hydra.core import hydra_config
+from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig
 
-from logger.sem_seg import setup_logger
 from training.engine import run_training
 from utils.constants import PROJECT_ROOT
 
@@ -19,14 +19,10 @@ from utils.constants import PROJECT_ROOT
     config_path=f"{PROJECT_ROOT}/configs", config_name="train", version_base=None
 )
 def main(cfg: DictConfig) -> None:
-    hydra_output_dir = hydra_config.HydraConfig.get().runtime.output_dir
-    log_dir = os.path.join(hydra_output_dir, "sem_seg")
-    os.makedirs(log_dir, exist_ok=True)
-    log_file = f"{log_dir}/{Path(__file__).stem}.log"
-
-    setup_logger(log_file, logging.INFO)
-
-    run_training(cfg)
+    # Hydra makes a new folder for every run and saves the log and settings there.
+    output_dir = HydraConfig.get().runtime.output_dir
+    logging.getLogger(__name__).info("Results go to %s", output_dir)
+    run_training(cfg, output_dir)
 
 
 if __name__ == "__main__":
