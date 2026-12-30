@@ -66,7 +66,8 @@ def read_photo(upload):
 def image_to_base64(image):
     """Turn a picture into text, so it can be sent inside JSON."""
     buffer = io.BytesIO()
-    image.save(buffer, format="PNG")
+    # Light compression: the same picture, saved faster, in a slightly larger file
+    image.save(buffer, format="PNG", compress_level=3)
     return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
 
@@ -91,8 +92,10 @@ def segment(image: UploadFile = File(...), model: str = "accurate"):
         pixels = prepare_image(photo, MODEL_TYPES[model].short_side)
         with model_lock:
             classes = pick_classes(get_model(model, pixels), pixels, photo.size)
-        classes = enlarge_classes(classes, photo.size)
-        mask = color_mask(classes)
+            full_size = enlarge_classes(classes, photo.size)
+        mask = color_mask(full_size)
+        # Counted before enlarging: much faster, and the shares are practically the same
+        found = find_classes(classes.cpu().numpy())
     except Exception:
         logger.exception("Inference failed")
         raise HTTPException(500, "The model failed on this photo. The server log has the details.")
@@ -102,7 +105,7 @@ def segment(image: UploadFile = File(...), model: str = "accurate"):
         "mask": image_to_base64(mask),
         "width": photo.width,
         "height": photo.height,
-        "classes": find_classes(classes),
+        "classes": found,
         "model": model,
     }
 

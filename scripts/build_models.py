@@ -104,7 +104,8 @@ def check(model_type):
         pixels = prepare_image(photo.resize(size), new_model.short_side)
         expected = pick_classes(expected_model, pixels, size)
         actual = pick_classes(new_model, pixels, size)
-        lowest = min(lowest, (expected == actual).mean())
+        same = (expected == actual).float().mean().item()
+        lowest = min(lowest, same)
     return lowest
 
 

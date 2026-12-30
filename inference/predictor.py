@@ -5,8 +5,9 @@ from PIL import Image
 
 # Average colour and spread of the ImageNet photos.
 # The models were trained on photos normalised with these numbers.
-IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
-IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+# Shape (3, 1, 1): one number per colour, used for every pixel.
+IMAGENET_MEAN = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)
+IMAGENET_STD = torch.tensor([0.229, 0.224, 0.225]).view(3, 1, 1)
 
 # The scores hold 150 numbers per pixel, so a full size phone photo would need
 # several GB of memory. The class of each pixel is picked at this size at most.
@@ -14,7 +15,7 @@ MAX_SCORE_SIDE = 1024
 
 
 def prepare_image(image, short_side):
-    """Turn a photo into the tensor a model expects: (1, 3, height, width)."""
+    """Resize a photo and turn it into a tensor: (1, 3, height, width)."""
     width, height = image.size
 
     # Same scale for both sides, so the photo keeps its shape.
@@ -30,10 +31,7 @@ def prepare_image(image, short_side):
     new_height = max(32, round(height * scale / 32) * 32)
     image = image.resize((new_width, new_height), Image.Resampling.BILINEAR)
 
-    pixels = np.array(image, dtype=np.float32) / 255
-    pixels = (pixels - IMAGENET_MEAN) / IMAGENET_STD
-
-    pixels = torch.from_numpy(pixels)
+    pixels = torch.from_numpy(np.array(image))
     pixels = pixels.permute(2, 0, 1)  # (height, width, 3) -> (3, height, width)
     return pixels.unsqueeze(0)  # add the batch dimension
 
@@ -41,7 +39,7 @@ def prepare_image(image, short_side):
 def pick_classes(model, pixels, photo_size):
     """Run the model. Returns the class of every pixel, at 1024 pixels at most.
 
-    This is the only part that uses the GPU.
+    The result stays on the GPU, for enlarge_classes.
     """
     width, height = photo_size
 
@@ -49,7 +47,10 @@ def pick_classes(model, pixels, photo_size):
     scale = min(1, MAX_SCORE_SIDE / max(width, height))
     score_size = (max(1, round(height * scale)), max(1, round(width * scale)))
 
-    pixels = pixels.to(model.device)
+    # Normalise the colours here and not in prepare_image: the GPU does it faster.
+    pixels = pixels.to(model.device).float() / 255
+    pixels = (pixels - IMAGENET_MEAN.to(model.device)) / IMAGENET_STD.to(model.device)
+
     on_gpu = model.device == "cuda"
 
     with torch.no_grad():
@@ -65,12 +66,16 @@ def pick_classes(model, pixels, photo_size):
         )
         classes = scores.argmax(dim=1)[0]
 
-    return classes.cpu().numpy().astype(np.uint8)
+    return classes.to(torch.uint8)  # there are only 150 classes, 8 bits are enough
 
 
 def enlarge_classes(classes, photo_size):
     """Bring the class numbers to the size of the photo."""
+    width, height = photo_size
+
     # Class numbers must not be mixed, so this resize copies the nearest pixel.
-    class_image = Image.fromarray(classes)
-    class_image = class_image.resize(photo_size, Image.Resampling.NEAREST)
-    return np.array(class_image)
+    # It expects (batch, channel, height, width), so add two dimensions for it.
+    classes = F.interpolate(
+        classes[None, None], size=(height, width), mode="nearest-exact"
+    )
+    return classes[0, 0].cpu().numpy()

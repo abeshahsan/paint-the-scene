@@ -41,9 +41,9 @@ This builds TensorRT files for the Fast and Balanced models, in a few minutes. T
 
 | Option | Model | mIoU | mIoU, published | Pixels right | Time, PyTorch | Time, TensorRT |
 |---|---|---|---|---|---|---|
-| Fast | SegFormer-B1 | 42.2% | 41.0% | 80.0% | 33 ms | 21 ms |
-| Balanced | DeepLabV3+ ResNet-101 | 45.8% | 45.5% | 81.8% | 71 ms | 34 ms |
-| Accurate | Mask2Former Swin-Large | 56.1% | 56.1% | 85.2% | 216 ms | not used |
+| Fast | SegFormer-B1 | 42.2% | 41.0% | 80.0% | 25 ms | 12 ms |
+| Balanced | DeepLabV3+ ResNet-101 | 45.8% | 45.5% | 81.8% | 63 ms | 26 ms |
+| Accurate | Mask2Former Swin-Large | 56.1% | 56.1% | 85.2% | 195 ms | not used |
 
 The scores are measured on all 2000 validation photos of ADE20K and are the same with PyTorch and TensorRT. The time per photo (683 x 512 or similar) is the median of 100 of them on an RTX 4050 Laptop GPU, resizing included.
 
