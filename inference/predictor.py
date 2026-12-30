@@ -47,13 +47,18 @@ def run_inference(model, image):
     scale = min(1, MAX_SCORE_SIDE / max(width, height))
     score_size = (max(1, round(height * scale)), max(1, round(width * scale)))
 
+    on_gpu = model.device == "cuda"
+
     with torch.no_grad():
-        scores = model.get_scores(pixels)
+        # On a GPU, use 16-bit numbers where they are precise enough. They are
+        # faster than the usual 32-bit ones, PyTorch knows where they are safe.
+        with torch.autocast("cuda", dtype=torch.float16, enabled=on_gpu):
+            scores = model.get_scores(pixels)
 
         # The scores come out smaller than the photo. Enlarge them first and pick
         # the class after that: the edges come out smooth instead of blocky.
         scores = F.interpolate(
-            scores, size=score_size, mode="bilinear", align_corners=False
+            scores.float(), size=score_size, mode="bilinear", align_corners=False
         )
         classes = scores.argmax(dim=1)[0]
 
