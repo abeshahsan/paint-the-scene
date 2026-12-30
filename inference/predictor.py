@@ -74,10 +74,3 @@ def enlarge_classes(classes, photo_size):
     class_image = Image.fromarray(classes)
     class_image = class_image.resize(photo_size, Image.Resampling.NEAREST)
     return np.array(class_image)
-
-
-def run_inference(model, image):
-    """All three steps: the class number of every pixel of the photo."""
-    pixels = prepare_image(image, model.short_side)
-    classes = pick_classes(model, pixels, image.size)
-    return enlarge_classes(classes, image.size)

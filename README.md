@@ -28,15 +28,24 @@ python -m uvicorn api.main:app
 
 Then open http://127.0.0.1:8000. Installing downloads about 2 GB, mostly PyTorch. Each model is downloaded the first time you use it, about 1.2 GB for all three.
 
+### Faster on an NVIDIA GPU (optional)
+
+```
+pip install -r requirements-fast.txt
+python -m scripts.build_models
+```
+
+This builds TensorRT files for the Fast and Balanced models, in a few minutes. The app uses them if they work and PyTorch if not; its log shows which one. A file only fits the kind of GPU it was built on, so run the second command again after changing the GPU.
+
 ## The three models
 
-| Option | Model | mIoU | mIoU, published | Pixels right | Time |
-|---|---|---|---|---|---|
-| Fast | SegFormer-B1 | 42.2% | 41.0% | 80.0% | 38 ms |
-| Balanced | DeepLabV3+ ResNet-101 | 45.8% | 45.5% | 81.8% | 120 ms |
-| Accurate | Mask2Former Swin-Large | 56.0% | 56.1% | 85.2% | 319 ms |
+| Option | Model | mIoU | mIoU, published | Pixels right | Time, PyTorch | Time, TensorRT |
+|---|---|---|---|---|---|---|
+| Fast | SegFormer-B1 | 42.2% | 41.0% | 80.0% | 33 ms | 21 ms |
+| Balanced | DeepLabV3+ ResNet-101 | 45.8% | 45.5% | 81.8% | 71 ms | 34 ms |
+| Accurate | Mask2Former Swin-Large | 56.1% | 56.1% | 85.2% | 216 ms | not used |
 
-The scores are measured on all 2000 validation photos of ADE20K. The time per photo (683 x 512 or similar) is the median of 100 of them on an RTX 4050 Laptop GPU, resizing included.
+The scores are measured on all 2000 validation photos of ADE20K and are the same with PyTorch and TensorRT. The time per photo (683 x 512 or similar) is the median of 100 of them on an RTX 4050 Laptop GPU, resizing included.
 
 mIoU counts every class the same, so rare classes weigh as much as wall or sky. That makes it much lower than the share of pixels that are right.
 

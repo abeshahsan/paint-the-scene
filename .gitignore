@@ -211,6 +211,8 @@ data/
 outputs/
 inference_inputs/
 inference_results/
+saved_models/*.onnx
+saved_models/*.tensorrt
 **/lightning_logs/
 
 # Own notes, kept on this PC

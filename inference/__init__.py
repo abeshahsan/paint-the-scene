@@ -1,1 +1,0 @@
-from .predictor import run_inference

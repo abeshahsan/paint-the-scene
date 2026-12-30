@@ -3,19 +3,21 @@
 Run from the project folder:
     python -m scripts.eval                          all three models, all 2000 photos
     python -m scripts.eval --models fast --limit 50 a quick try
+    python -m scripts.eval --pytorch                without TensorRT
 """
 
 import argparse
+import logging
 import time
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-from inference.predictor import run_inference
+from inference.predictor import enlarge_classes, pick_classes, prepare_image
 from training.metrics import ConfusionMatrix
 from utils.constants import PROJECT_ROOT
-from utils.model_utils import load_model
+from utils.model_utils import MODEL_TYPES, RUNTIMES, get_model, loaded_models
 
 DATASET = Path(PROJECT_ROOT) / "data" / "ade20k" / "ADEChallengeData2016"
 NUM_CLASSES = 150
@@ -32,7 +34,7 @@ def load_truth(path):
     return truth - 1
 
 
-def evaluate(model, photo_paths):
+def evaluate(name, runtimes, photo_paths):
     matrix = ConfusionMatrix(NUM_CLASSES)
     times = []
 
@@ -41,7 +43,9 @@ def evaluate(model, photo_paths):
         truth_path = DATASET / "annotations" / "validation" / f"{photo_path.stem}.png"
 
         start = time.perf_counter()
-        predicted = run_inference(model, image)
+        pixels = prepare_image(image, MODEL_TYPES[name].short_side)
+        classes = pick_classes(get_model(name, pixels, runtimes), pixels, image.size)
+        predicted = enlarge_classes(classes, image.size)
         times.append(time.perf_counter() - start)
 
         matrix.add(predicted, load_truth(truth_path))
@@ -58,6 +62,7 @@ def main():
     parser = argparse.ArgumentParser()
     choices = ["fast", "balanced", "accurate"]
     parser.add_argument("--models", nargs="+", choices=choices, default=choices)
+    parser.add_argument("--pytorch", action="store_true", help="don't use TensorRT")
     parser.add_argument("--limit", type=int, help="use only this many photos")
     args = parser.parse_args()
 
@@ -69,10 +74,15 @@ def main():
         parser.error(f"no photos found, unpack ADE20K into {DATASET}")
     photo_paths = photo_paths[: args.limit]
 
+    # By default the same choice as in the app: the fastest one that works
+    runtimes = ["pytorch"] if args.pytorch else RUNTIMES
+
+    logging.basicConfig(level=logging.INFO)  # shows which runtime is used
     results = []
     for name in args.models:
         print(f"{name}: {len(photo_paths)} photos", flush=True)
-        results.append((name, *evaluate(load_model(name), photo_paths)))
+        results.append((name, *evaluate(name, runtimes, photo_paths)))
+        loaded_models.clear()  # free the GPU's memory for the next model
 
     print(f"\n{'model':<10}{'mIoU':>8}{'pixels right':>15}{'time':>10}")
     for name, mean_iou, accuracy, milliseconds in results:

@@ -90,7 +90,7 @@ def segment(image: UploadFile = File(...), model: str = "accurate"):
     try:
         pixels = prepare_image(photo, MODEL_TYPES[model].short_side)
         with model_lock:
-            classes = pick_classes(get_model(model), pixels, photo.size)
+            classes = pick_classes(get_model(model, pixels), pixels, photo.size)
         classes = enlarge_classes(classes, photo.size)
         mask = color_mask(classes)
     except Exception:
