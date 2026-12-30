@@ -6,15 +6,19 @@ from inference.classes import CLASSES
 
 def color_mask(classes):
     """Turn class numbers (height, width) into a picture, one colour per class."""
-    # A table with one row (r, g, b) per class. Indexing it with the class numbers
-    # looks up the colour of every pixel at once.
+    # The picture keeps the class numbers as they are, plus a table (a palette) that
+    # says which colour each number has. One number per pixel instead of three
+    # (r, g, b), so saving it as PNG is much faster.
     colors = np.array([color for name, color in CLASSES], dtype=np.uint8)
-    return Image.fromarray(colors[classes])
+    mask = Image.fromarray(classes)
+    mask.putpalette(colors.flatten().tolist())
+    return mask
 
 
 def find_classes(classes):
     """List the classes in the photo, largest first: name, colour, share in percent."""
-    counts = np.bincount(classes.flatten(), minlength=len(CLASSES))
+    # How many pixels have the number 0, how many have 1, and so on.
+    counts = Image.fromarray(classes).histogram()
 
     found = []
     for (name, (r, g, b)), count in zip(CLASSES, counts):
@@ -23,7 +27,7 @@ def find_classes(classes):
                 {
                     "name": name,
                     "color": f"#{r:02x}{g:02x}{b:02x}",  # the way CSS writes colours
-                    "percent": round(100 * int(count) / classes.size, 2),
+                    "percent": round(100 * count / classes.size, 2),
                 }
             )
 

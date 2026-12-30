@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
 
-from inference.predictor import run_inference
+from inference.predictor import enlarge_classes, pick_classes, prepare_image
 from inference.visualize import color_mask, find_classes
 from utils.constants import PROJECT_ROOT
 from utils.model_utils import MODEL_TYPES, get_model
@@ -24,8 +24,8 @@ NOT_BUILT = "The web page is not built yet. Run 'npm install' and 'npm run build
 MAX_FILE_MB = 10
 MAX_MEGAPIXELS = 50  # a small file can still unpack into a huge photo
 
-# Only one photo is processed at a time, the others wait for their turn. Two at
-# once could fill the GPU's memory, or load the same model twice.
+# Only one photo is on the GPU at a time, the others wait for their turn. Two at
+# once could fill its memory, or load the same model twice.
 model_lock = Lock()
 
 app = FastAPI()
@@ -84,10 +84,14 @@ def segment(image: UploadFile = File(...), model: str = "accurate"):
 
     photo = read_photo(image)
 
-    # Find the class of every pixel, then turn the class numbers into colours
+    # Find the class of every pixel, then turn the class numbers into colours.
+    # Only the GPU part is inside the lock: while one photo is on the GPU, the
+    # server can already prepare the next one and finish the one before.
     try:
+        pixels = prepare_image(photo, MODEL_TYPES[model].short_side)
         with model_lock:
-            classes = run_inference(get_model(model), photo)
+            classes = pick_classes(get_model(model), pixels, photo.size)
+        classes = enlarge_classes(classes, photo.size)
         mask = color_mask(classes)
     except Exception:
         logger.exception("Inference failed")

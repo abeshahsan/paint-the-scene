@@ -38,15 +38,18 @@ def prepare_image(image, short_side):
     return pixels.unsqueeze(0)  # add the batch dimension
 
 
-def run_inference(model, image):
-    """Return the class number of every pixel of the photo: (height, width)."""
-    width, height = image.size
-    pixels = prepare_image(image, model.short_side).to(model.device)
+def pick_classes(model, pixels, photo_size):
+    """Run the model. Returns the class of every pixel, at 1024 pixels at most.
+
+    This is the only part that uses the GPU.
+    """
+    width, height = photo_size
 
     # Size at which the class of each pixel is picked.
     scale = min(1, MAX_SCORE_SIDE / max(width, height))
     score_size = (max(1, round(height * scale)), max(1, round(width * scale)))
 
+    pixels = pixels.to(model.device)
     on_gpu = model.device == "cuda"
 
     with torch.no_grad():
@@ -62,9 +65,19 @@ def run_inference(model, image):
         )
         classes = scores.argmax(dim=1)[0]
 
-    classes = classes.cpu().numpy().astype(np.uint8)
+    return classes.cpu().numpy().astype(np.uint8)
 
-    # Class numbers must not be mixed, so the last resize copies the nearest pixel.
+
+def enlarge_classes(classes, photo_size):
+    """Bring the class numbers to the size of the photo."""
+    # Class numbers must not be mixed, so this resize copies the nearest pixel.
     class_image = Image.fromarray(classes)
-    class_image = class_image.resize((width, height), Image.Resampling.NEAREST)
+    class_image = class_image.resize(photo_size, Image.Resampling.NEAREST)
     return np.array(class_image)
+
+
+def run_inference(model, image):
+    """All three steps: the class number of every pixel of the photo."""
+    pixels = prepare_image(image, model.short_side)
+    classes = pick_classes(model, pixels, image.size)
+    return enlarge_classes(classes, image.size)
